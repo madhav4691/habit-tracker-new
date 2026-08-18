@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AURA — Habit Dashboard</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4f46e5">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  * { font-family: 'Inter', sans-serif; }
+  body { background: #f4f6f9; }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
+  .card {
+    background: #ffffff;
+    border: 1px solid #eef0f3;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02), 0 1px 2px rgba(0,0,0,0.03);
+  }
+  .fade-in { animation: fadeIn 0.25s ease-in-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px);} to { opacity:1; transform: translateY(0);} }
+  input:focus, select:focus { outline: none; }
+</style>
+</head>
+<body class="h-screen w-screen overflow-hidden text-slate-800">
+
+<div class="h-full w-full flex flex-col">
+
+  <!-- HEADER -->
+  <header class="h-16 flex items-center justify-between px-6 border-b border-slate-200 bg-white shrink-0">
+    <div class="flex items-center gap-2.5">
+      <div class="bg-indigo-50 p-2 rounded-xl">
+        <i data-lucide="target" class="w-5 h-5 text-indigo-600"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-slate-800 text-[15px] leading-none">AURA</h1>
+        <p class="text-[10px] text-slate-400 font-medium tracking-wide">Habit Dashboard</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg">
+        <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+        <input type="date" id="datePicker" class="bg-transparent text-xs font-semibold text-slate-600 outline-none cursor-pointer" onchange="changeDate(this.value)">
+      </div>
+      <button onclick="goToToday()" class="text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-3 py-2 rounded-lg transition">Today</button>
+    </div>
+  </header>
+
+  <!-- MAIN BODY -->
+  <main class="flex-1 flex flex-col overflow-hidden">
+
+    <!-- TOP HALF -->
+    <div class="h-1/2 flex border-b border-slate-200 overflow-hidden">
+
+      <!-- TODO PANEL -->
+      <section class="w-2/3 p-5 flex flex-col border-r border-slate-200 overflow-hidden">
+        <div class="flex items-center justify-between mb-3 shrink-0">
+          <div>
+            <h2 class="text-sm font-bold text-slate-700" id="selectedDateText">Today</h2>
+            <p class="text-[11px] text-slate-400">Manage your daily action items</p>
+          </div>
+          <span class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full" id="taskCounter">0/0</span>
+        </div>
+
+        <div class="flex gap-2 p-1.5 bg-slate-50 border border-slate-200 rounded-xl mb-3 shrink-0">
+          <input type="text" id="taskInput" placeholder="Add a new task..." class="flex-1 bg-transparent px-2.5 text-sm text-slate-700 placeholder-slate-400" onkeypress="if(event.key==='Enter') addTask()">
+          <select id="taskPriority" class="bg-white border border-slate-200 rounded-lg text-[11px] font-semibold px-2 py-1.5 text-slate-500">
+            <option value="Low">🌱 Low</option>
+            <option value="Medium">⚡ Medium</option>
+            <option value="High">🔥 High</option>
+          </select>
+          <button onclick="addTask()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-4 rounded-lg transition flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto pr-1">
+          <ul id="taskList" class="space-y-2"></ul>
+        </div>
+      </section>
+
+      <!-- PIE CHART PANEL -->
+      <section class="w-1/3 p-5 flex flex-col items-center justify-center">
+        <h2 class="text-sm font-bold text-slate-700 mb-1">Today's Progress</h2>
+        <p class="text-[11px] text-slate-400 mb-3">Live completion rate</p>
+
+        <div class="relative w-40 h-40 flex items-center justify-center">
+          <canvas id="pieChart"></canvas>
+          <div class="absolute flex flex-col items-center pointer-events-none">
+            <span class="text-2xl font-extrabold text-slate-800" id="centerPercentage">0%</span>
+            <span class="text-[9px] uppercase tracking-wide text-slate-400 font-bold">Done</span>
+          </div>
+        </div>
+
+        <div class="w-full grid grid-cols-2 gap-2 mt-4 text-center">
+          <div class="p-2 bg-emerald-50 rounded-lg">
+            <div class="text-emerald-600 font-bold text-sm" id="cardCompleted">0</div>
+            <div class="text-[9px] text-emerald-500 font-semibold uppercase">Completed</div>
+          </div>
+          <div class="p-2 bg-rose-50 rounded-lg">
+            <div class="text-rose-500 font-bold text-sm" id="cardPending">0</div>
+            <div class="text-[9px] text-rose-400 font-semibold uppercase">Pending</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- BOTTOM HALF -->
+    <div class="h-1/2 flex overflow-hidden">
+
+      <!-- MONTHLY GRAPH -->
+      <section class="w-2/3 p-5 flex flex-col border-r border-slate-200">
+        <div class="flex justify-between items-start mb-2 shrink-0">
+          <div>
+            <h2 class="text-sm font-bold text-slate-700">Monthly Progress</h2>
+            <p class="text-[11px] text-slate-400">Daily completion trend this month</p>
+          </div>
+        </div>
+        <div class="flex-1 relative">
+          <canvas id="monthChart"></canvas>
+        </div>
+      </section>
+
+      <!-- STATS PANEL -->
+      <section class="w-1/3 p-5 flex flex-col gap-3">
+        <h2 class="text-sm font-bold text-slate-700 mb-1">Overview</h2>
+
+        <div class="card rounded-xl p-3 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="bg-amber-50 p-2 rounded-lg"><i data-lucide="flame" class="w-4 h-4 text-amber-500"></i></div>
+            <div>
+              <p class="text-[10px] text-slate-400 font-semibold uppercase">Streak</p>
+              <h4 class="text-sm font-bold text-slate-800" id="streakText">0 Days</h4>
+            </div>
+          </div>
+        </div>
+
+        <div class="card rounded-xl p-3 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="bg-indigo-50 p-2 rounded-lg"><i data-lucide="gauge" class="w-4 h-4 text-indigo-500"></i></div>
+            <div>
+              <p class="text-[10px] text-slate-400 font-semibold uppercase">Month Avg</p>
+              <h4 class="text-sm font-bold text-slate-800" id="monthAvgText">0%</h4>
+            </div>
+          </div>
+        </div>
+
+        <div class="card rounded-xl p-3 bg-indigo-50/40 border-indigo-100">
+          <p class="text-xs font-bold text-indigo-600 flex items-center gap-1.5 mb-1">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Insight
+          </p>
+          <p class="text-[11px] text-slate-500 leading-relaxed" id="insightText">
+            Add your first task to begin tracking.
+          </p>
+        </div>
+
+        <button onclick="clearAllData()" class="mt-auto text-[10px] font-semibold text-slate-400 hover:text-rose-500 transition text-center">
+          Reset all data
+        </button>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+let activeDate = new Date().toLocaleDateString('sv-SE');
+let tasksDB = JSON.parse(localStorage.getItem('aura_tasks_db')) || {};
+
+let pieChartInstance = null;
+let monthChartInstance = null;
+
+window.onload = function() {
+  lucide.createIcons();
+  document.getElementById('datePicker').value = activeDate;
+  renderAll();
+};
+
+function goToToday() {
+  activeDate = new Date().toLocaleDateString('sv-SE');
+  document.getElementById('datePicker').value = activeDate;
+  renderAll();
+}
+
+function changeDate(newDate) {
+  activeDate = newDate;
+  renderAll();
+}
+
+function renderAll() {
+  updateDateText();
+  renderTasks();
+  updateChartsAndStats();
+}
+
+function updateDateText() {
+  const today = new Date().toLocaleDateString('sv-SE');
+  const displayDate = new Date(activeDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  document.getElementById('selectedDateText').innerText = (activeDate === today) ? `Today — ${displayDate}` : displayDate;
+}
+
+function getTasksForDate(dateStr) { return tasksDB[dateStr] || []; }
+function saveToDatabase() { localStorage.setItem('aura_tasks_db', JSON.stringify(tasksDB)); }
+
+const PRIORITY_STYLE = {
+  High: 'bg-rose-50 text-rose-500',
+  Medium: 'bg-amber-50 text-amber-600',
+  Low: 'bg-emerald-50 text-emerald-600'
+};
+
+function renderTasks() {
+  const listEl = document.getElementById('taskList');
+  listEl.innerHTML = '';
+  const currentTasks = getTasksForDate(activeDate);
+  document.getElementById('taskCounter').innerText = `${currentTasks.filter(t=>t.completed).length}/${currentTasks.length}`;
+
+  if (currentTasks.length === 0) {
+    listEl.innerHTML = `
+      <div class="flex flex-col items-center justify-center py-10 text-slate-300 border border-dashed border-slate-200 rounded-xl">
+        <i data-lucide="clipboard-list" class="w-7 h-7 mb-2"></i>
+        <p class="text-xs font-medium text-slate-400">No tasks yet. Add one above.</p>
+      </div>`;
+    lucide.createIcons();
+    return;
+  }
+
+  currentTasks.forEach((task, index) => {
+    const li = document.createElement('li');
+    li.className = `fade-in flex items-center justify-between p-2.5 card rounded-xl transition ${task.completed ? 'opacity-60' : ''}`;
+    li.innerHTML = `
+      <div class="flex items-center gap-2.5 flex-1 min-w-0">
+        <button onclick="toggleTask(${index})" class="w-5 h-5 shrink-0 flex items-center justify-center rounded-md border-2 transition ${task.completed ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300 text-transparent hover:border-indigo-400'}">
+          <i data-lucide="check" class="w-3.5 h-3.5"></i>
+        </button>
+        <span class="text-sm font-medium truncate ${task.completed ? 'line-through text-slate-400' : 'text-slate-700'}">${task.text}</span>
+      </div>
+      <div class="flex items-center gap-2 ml-3 shrink-0">
+        <span class="text-[9px] font-bold px-2 py-1 rounded-full ${PRIORITY_STYLE[task.priority]}">${task.priority}</span>
+        <button onclick="deleteTask(${index})" class="text-slate-300 hover:text-rose-500 transition"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+      </div>`;
+    listEl.appendChild(li);
+  });
+  lucide.createIcons();
+}
+
+function addTask() {
+  const input = document.getElementById('taskInput');
+  const text = input.value.trim();
+  const priority = document.getElementById('taskPriority').value;
+  if (!text) return;
+  if (!tasksDB[activeDate]) tasksDB[activeDate] = [];
+  tasksDB[activeDate].push({ text, priority, completed: false });
+  input.value = '';
+  saveToDatabase();
+  renderAll();
+}
+
+function toggleTask(index) {
+  tasksDB[activeDate][index].completed = !tasksDB[activeDate][index].completed;
+  saveToDatabase();
+  renderAll();
+}
+
+function deleteTask(index) {
+  tasksDB[activeDate].splice(index, 1);
+  if (tasksDB[activeDate].length === 0) delete tasksDB[activeDate];
+  saveToDatabase();
+  renderAll();
+}
+
+function updateChartsAndStats() {
+  const currentTasks = getTasksForDate(activeDate);
+  const completed = currentTasks.filter(t => t.completed).length;
+  const total = currentTasks.length;
+  const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+  document.getElementById('centerPercentage').innerText = `${percent}%`;
+  document.getElementById('cardCompleted').innerText = completed;
+  document.getElementById('cardPending').innerText = total - completed;
+
+  renderPieChart(completed, total);
+  renderMonthlyChart();
+  calculateStats();
+}
+
+function renderPieChart(completed, total) {
+  const ctx = document.getElementById('pieChart').getContext('2d');
+  const remaining = total - completed;
+  if (pieChartInstance) pieChartInstance.destroy();
+
+  pieChartInstance = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: total === 0 ? [0,0,1] : [completed, remaining, 0],
+        backgroundColor: ['#4f46e5', '#f1f5f9', '#f8fafc'],
+        borderWidth: 0,
+        hoverOffset: 0
+      }]
+    },
+    options: {
+      cutout: '78%',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: total > 0 } }
+    }
+  });
+}
+
+function renderMonthlyChart() {
+  const now = new Date(activeDate);
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const labels = [];
+  const dataPoints = [];
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = new Date(year, month, d).toLocaleDateString('sv-SE');
+    labels.push(d);
+    const dayTasks = tasksDB[dateStr] || [];
+    dataPoints.push(dayTasks.length > 0 ? Math.round((dayTasks.filter(t=>t.completed).length / dayTasks.length) * 100) : null);
+  }
+
+  const ctx = document.getElementById('monthChart').getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, 0, 200);
+  gradient.addColorStop(0, 'rgba(79, 70, 229, 0.15)');
+  gradient.addColorStop(1, 'rgba(79, 70, 229, 0)');
+
+  if (monthChartInstance) monthChartInstance.destroy();
+
+  monthChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data: dataPoints,
+        borderColor: '#4f46e5',
+        backgroundColor: gradient,
+        fill: true,
+        tension: 0.35,
+        pointRadius: 3,
+        pointBackgroundColor: '#4f46e5',
+        pointBorderColor: '#fff',
+        pointBorderWidth: 1.5,
+        spanGaps: true
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+        y: { min: 0, max: 100, grid: { color: '#f1f5f9' }, ticks: { color: '#94a3b8', stepSize: 20, font: { size: 10 } } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+function calculateStats() {
+  const now = new Date(activeDate);
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  let activeDays = 0, sum = 0;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = new Date(year, month, d).toLocaleDateString('sv-SE');
+    const dayTasks = tasksDB[dateStr] || [];
+    if (dayTasks.length > 0) {
+      sum += (dayTasks.filter(t=>t.completed).length / dayTasks.length) * 100;
+      activeDays++;
+    }
+  }
+  const avg = activeDays === 0 ? 0 : Math.round(sum / activeDays);
+  document.getElementById('monthAvgText').innerText = `${avg}%`;
+
+  let streak = 0;
+  let checkDate = new Date();
+  while (true) {
+    const checkStr = checkDate.toLocaleDateString('sv-SE');
+    const tasks = tasksDB[checkStr] || [];
+    if (tasks.length > 0) {
+      const rate = (tasks.filter(t=>t.completed).length / tasks.length) * 100;
+      if (rate >= 50) streak++; else break;
+    } else {
+      if (checkStr === new Date().toLocaleDateString('sv-SE')) { /* skip today if empty */ }
+      else break;
+    }
+    checkDate.setDate(checkDate.getDate() - 1);
+  }
+  document.getElementById('streakText').innerText = `${streak} Day${streak===1?'':'s'}`;
+
+  const insight = document.getElementById('insightText');
+  if (activeDays === 0) insight.innerText = "Add your first task to begin tracking.";
+  else if (avg > 75) insight.innerText = `Excellent consistency! Your average is ${avg}%. Keep it up.`;
+  else if (avg > 40) insight.innerText = `Good progress. Try tackling high-priority tasks earlier in the day.`;
+  else insight.innerText = `Let's build momentum — complete at least one task today.`;
+}
+
+function clearAllData() {
+  if (confirm("This will delete all your data. Continue?")) {
+    localStorage.removeItem('aura_tasks_db');
+    tasksDB = {};
+    renderAll();
+  }
+}
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+
+</body>
+</html>
